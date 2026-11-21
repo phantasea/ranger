@@ -284,8 +284,9 @@ class Console(Widget):  # pylint: disable=too-many-instance-attributes,too-many-
                 self.pos = len(self.line)
 
     def add_to_history(self):
-        #add by sim1: ignore the rename cmd history
-        if 'rename' in self.line:
+        #add by sim1: ignore the related cmd history
+        KEYWORDS = ('rename', 'scout', 'search', 'find', 'mark', 'filter')
+        if any(k in self.line for k in KEYWORDS):
             return
         self.history_backup.fast_forward()
         self.history_backup.add(self.line)

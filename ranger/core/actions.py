@@ -421,6 +421,8 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         elif string.startswith("g!/"):
             string = string.replace("g!", "v")
             string = string.replace("/", " ", 2)
+        elif string.startswith("p!"):
+            string = string.replace("p!", "pwd")
 
         command_name = string.lstrip().split()[0]
         cmd_class = self.commands.get_command(command_name)
