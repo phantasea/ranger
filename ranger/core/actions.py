@@ -424,8 +424,12 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
             string = string.replace("/", " ")
         elif string.startswith(("g/", "v/")):
             string = string.replace("/", " ", 2)
+        elif string.startswith("d!"):
+            string = string.replace("d!", "D")
         elif string.startswith("p!"):
             string = string.replace("p!", "pwd")
+        elif string.startswith("z!"):
+            string = string.replace("z!", "Z")
         #add by sim1: --------------------------
 
         command_name = string.lstrip().split()[0]
