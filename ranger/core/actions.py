@@ -427,7 +427,7 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         elif string.startswith("d!"):
             string = string.replace("d!", "D")
         elif string.startswith("p!"):
-            string = string.replace("p!", "pwd")
+            string = string.replace("p!", "P")
         elif string.startswith("z!"):
             string = string.replace("z!", "Z")
         #add by sim1: --------------------------
