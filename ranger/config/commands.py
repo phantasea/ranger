@@ -807,7 +807,7 @@ class delete(Command):
         if answer.lower() == 'y':
             self.fm.delete(files)
 
-class D(delete):
+class DEL(delete):
     pass
 
 
