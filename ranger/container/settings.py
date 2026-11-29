@@ -55,6 +55,7 @@ ALLOWED_SETTINGS = {
     'global_inode_type_filter': str,
     'hidden_filter': str,
     'hint_collapse_threshold': int,
+    'hint_show': bool,        #add by sim1
     'hint_max_count': int,    #add by sim1
     'hostname_in_titlebar': bool,
     'size_in_bytes': bool,

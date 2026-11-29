@@ -45,6 +45,7 @@ class Bookmarks(FileManagerAware):
         self.bookmarktype = bookmarktype
         self.nonpersistent_bookmarks = set(nonpersistent_bookmarks)
         self.pos = {}  #add by sim1
+        self.fixed_marks = []  #add by sim1
 
     def load(self):
         """Load the bookmarks from path/bookmarks"""
@@ -247,7 +248,9 @@ class Bookmarks(FileManagerAware):
                         key, value = line[0], dirpos[0]
                         if key in ALLOWED_KEYS:
                             dct[key] = self.bookmarktype(value)
+
                             # add by sim1 -----------------------------------
+                            self.fixed_marks.append(key)
                             try:
                                 self.pos[key] = str(dirpos[1])
                             except IndexError:

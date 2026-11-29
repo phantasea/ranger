@@ -75,7 +75,9 @@ class ViewMultipane(ViewBase):
         if self.draw_bookmarks:
             self._draw_bookmarks()
         elif self.draw_hints:
-            self._draw_hints()
+            # mod by sim1:
+            if self.fm.settings.hint_show:
+                self._draw_hints()
         elif self.draw_info:
             self._draw_info(self.draw_info)
 

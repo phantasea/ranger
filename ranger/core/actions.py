@@ -1311,6 +1311,11 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
 
     def set_bookmark(self, key, val=None):
         """Set the bookmark with the name <key> to the current directory"""
+        # add by sim1: mark set in bookmarks is not allowed
+        if key in self.bookmarks.fixed_marks:
+            self.notify("'%s' is set in RC.CONF!" % str(key), bad=True)
+            return
+
         if val is None:
             val = self.thisdir
         else:
