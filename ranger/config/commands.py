@@ -1232,8 +1232,10 @@ class rename_append(Command):
 
         if basename.find('.') <= 0 or os.path.isdir(relpath):
             #mod by sim1
-            #self.fm.open_console('rename ' + relpath)
-            self.fm.open_console('rename ')
+            if self._flag_remove:
+                self.fm.open_console('rename ')
+            else:
+                self.fm.open_console('rename ' + relpath)
             return
 
         if self._flag_ext_all:
