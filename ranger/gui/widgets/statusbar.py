@@ -431,12 +431,15 @@ class StatusBar(Widget):  # pylint: disable=too-many-instance-attributes
                 right.add('--{:02d}%--'.format((pos*100//max_pos)), base, 'percentage')
         else:
             #mod by sim1
-            hidden_files_num = len(os.listdir(target.path)) - len(target.files)
-            if (self.fm.thisdir.filter or self.fm.thisdir.inode_type_filter) \
-                    and hidden_files_num > 0:
-                right.add('0/0(+' + str(hidden_files_num) + ')' + ' ' + '--All--', base, 'all')
-            else:
-                right.add('0/0  --All--', base, 'all')
+            try:
+                hidden_files_num = len(os.listdir(target.path)) - len(target.files)
+                if (self.fm.thisdir.filter or self.fm.thisdir.inode_type_filter) \
+                        and hidden_files_num > 0:
+                    right.add('0/0(+' + str(hidden_files_num) + ')' + ' ' + '--All--', base, 'all')
+                else:
+                    right.add('0/0  --All--', base, 'all')
+            except OSError:
+                self.fm.reload_cwd()
 
         #add by sim1: show statusline indicator for 'show_hidden'
         if self.settings.show_hidden:
