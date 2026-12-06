@@ -1194,7 +1194,9 @@ class rename(Command):
             return self.fm.notify("Can't rename: file already exists!", bad=True)
 
         if self.fm.rename(self.fm.thisfile, new_name):
-            file_new = File(new_name)
+            #add by sim1: fix wrong position after rename
+            resolved = os.path.abspath(os.path.join(self.fm.thisdir.path, new_name))
+            file_new = File(resolved)
             self.fm.bookmarks.update_path(self.fm.thisfile.path, file_new)
             self.fm.tags.update_path(self.fm.thisfile.path, file_new.path)
             self.fm.thisdir.pointed_obj = file_new
