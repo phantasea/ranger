@@ -129,6 +129,8 @@ class CopyLoader(Loadable, FileManagerAware):  # pylint: disable=too-many-instan
                     self.percent = ((done + n) / size) * 100.
                     yield
                 done += n
+                #add by sim1:
+                self.fm.update_rating_path(fobj.path, os.path.join(self.original_path, fobj.basename))
         else:
             if len(self.copy_buffer) == 1:
                 self.description = "copying: " + self.one_file.path + size_str
@@ -157,6 +159,8 @@ class CopyLoader(Loadable, FileManagerAware):  # pylint: disable=too-many-instan
                     done += n
         cwd = self.fm.get_directory(self.original_path)
         cwd.load_content()
+        #add by sim1:
+        self.fm.last_changed_file = os.path.join(self.original_path, fobj.basename)
 
 
 class CommandLoader(  # pylint: disable=too-many-instance-attributes
