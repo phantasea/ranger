@@ -114,6 +114,7 @@ class FM(Actions,  # pylint: disable=too-many-instance-attributes
         self.vwidescreen = False
         self.tabs_path = {}
         self.rating_info = []
+        self.last_changed_file = ""
         #add by sim1 -----------
         self.zombies = ProcessSet()
 

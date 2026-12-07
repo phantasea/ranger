@@ -947,6 +947,10 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         if self.ui.browser and self.ui.browser.main_column:
             self.ui.browser.main_column.scroll_bot()
             self.thisfile = self.thisdir.pointed_obj
+
+    def goto_last_changed_file(self):
+        if self.fm.last_changed_file:
+            self.fm.select_file(self.fm.last_changed_file)
     # add by sim1  ------------------------------------
 
     # this is to mimic vim scroll(J/K/C-E/C-Y)
@@ -2147,6 +2151,7 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         #add by sim1
         expected_pos = self.fm.find_next_unmarked_file(files)
         self.thistab.ensure_correct_pointer(expected_pos)
+        self.fm.last_changed_file = self.fm.thisfile.path
 
         #add by sim1: unmark after deletion
         if self.mode == 'visual':
