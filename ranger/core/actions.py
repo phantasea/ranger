@@ -238,7 +238,7 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
                 path_enc += chr(ord(c) + 13)
             d = {}
             d['path'] = path_enc
-            d['star']=entry['star']
+            d['star'] = entry['star']
             rating_info.append(d)
 
         rangerinfo = {}
@@ -297,8 +297,9 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         if not path or not stars_offset:
             return
 
+        real_path = os.path.realpath(path)
         for entry in self.rating_info:
-            if entry['path'] == path:
+            if entry['path'] == real_path:
                 entry['star'] += stars_offset
                 if entry['star'] <= 0:
                     self.rating_info.remove(entry)
@@ -309,19 +310,29 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         if stars_offset > 0:
             d = {}
             d['star'] = stars_offset if stars_offset <= 7 else 7
-            d['path'] = path
+            d['path'] = real_path
             self.rating_info.append(d)
 
-    def set_rating_stars(self, mode=1, narg=None):
+    def set_rating_stars(self, step=1, narg=None):
         offset = narg or 1
-        offset *= mode
-        #self.notify("%s, %s" % (mode, narg))
+        offset *= step
+        #self.notify("%s, %s" % (step, narg))
 
         for fobj in self.thistab.get_selection():
             if fobj in self.thisdir.files:
                 self.update_rating_info(fobj.path, offset)
 
         self.reload_cwd()
+
+    def update_rating_path(self, old_path, new_path):
+        if not os.path.exists(new_path):
+            return
+
+        for entry in self.rating_info:
+            if entry['path'] == os.path.realpath(old_path):
+                entry['path'] = os.path.realpath(new_path)
+                #self.reload_cwd()
+                return
 
     def has_rating_stars(self, fobj):
         if not fobj:
@@ -2142,11 +2153,19 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
                         del self.fm.directories[path]
                 except OSError as err:
                     self.notify(err)
+                ''' keep rating stars for trash, will be removed after exit ranger
+                else:
+                    self.update_rating_info(path, -7)
+                '''
             else:
                 try:
                     os.remove(path)
                 except OSError as err:
                     self.notify(err)
+                ''' keep rating stars for trash, will be removed after exit ranger
+                else:
+                    self.update_rating_info(os.path.realpath(path), -7)
+                '''
 
         #add by sim1
         expected_pos = self.fm.find_next_unmarked_file(files)
@@ -2173,6 +2192,7 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
             pass
         try:
             os.rename(src, dest)
+            self.update_rating_path(src, dest)
             self.reload_cwd()
         except OSError as err:
             self.notify(err)

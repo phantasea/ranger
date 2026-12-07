@@ -510,7 +510,7 @@ class BrowserColumn(Pager):  # pylint: disable=too-many-instance-attributes
         stars = ''
         if self.fm.rating_info:
             for ratings in self.fm.rating_info:
-                if ratings["path"] == drawn.path:
+                if ratings["path"] == os.path.realpath(drawn.path):
                     for i in range(int(ratings["star"])):
                         if 'DISPLAY' in os.environ:
                             stars += ''

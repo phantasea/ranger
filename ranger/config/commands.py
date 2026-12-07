@@ -894,6 +894,10 @@ class trash(Command):
         #add by sim1:
         else:
             self.fm.last_changed_file = self.fm.thisfile.path
+            ''' keep rating stars for trash, will be removed after exit ranger
+            for fobj in files:
+                self.fm.update_rating_info(os.path.realpath(fobj.path), -7)
+            '''
 
 class d(trash):
     pass
