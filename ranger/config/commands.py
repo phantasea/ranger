@@ -1524,6 +1524,8 @@ class bulkrename(Command):
                         new_dirs.append(basepath)
                     script_lines.append("mv -vi -- {old} {new}".format(
                         old=esc(old), new=esc(new)))
+                    #add by sim1:
+                    self.fm.update_rating_path(os.path.abspath(old), os.path.abspath(new))
             # Make sure not to forget the ending newline
             script_content = "\n".join(script_lines) + "\n"
             if PY3:
@@ -1543,6 +1545,8 @@ class bulkrename(Command):
             # Do the renaming
             self.fm.run(['/bin/sh', cmdfile.name], flags=self.flags)
 
+        #add by sim1: update the last changed position
+        self.fm.last_changed_file = os.path.abspath(new)
         #add by sim1: cancel visual mode after bulkrename
         if self.fm.mode == 'visual':
             self.fm.change_mode('normal')
