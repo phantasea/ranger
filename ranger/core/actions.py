@@ -319,15 +319,16 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         #self.notify("%s, %s" % (step, narg))
 
         for fobj in self.thistab.get_selection():
+            if fobj.is_directory:
+                self.notify("Rating not allowed for dir: %s" % fobj.path)
+                continue;
+
             if fobj in self.thisdir.files:
                 self.update_rating_info(fobj.path, offset)
 
         self.reload_cwd()
 
     def update_rating_path(self, old_path, new_path):
-        if not os.path.exists(new_path):
-            return
-
         for entry in self.rating_info:
             if entry['path'] == os.path.realpath(old_path):
                 entry['path'] = os.path.realpath(new_path)
