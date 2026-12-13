@@ -300,7 +300,7 @@ class StatusBar(Widget):  # pylint: disable=too-many-instance-attributes
         stars = ''
         if self.fm.rating_info:
             for ratings in self.fm.rating_info:
-                if ratings["path"] == target:
+                if ratings["path"] == os.path.realpath(target):
                     for i in range(int(ratings["star"])):
                         if 'DISPLAY' in os.environ:
                             stars += ''

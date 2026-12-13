@@ -327,12 +327,14 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
                 self.update_rating_info(fobj.path, offset)
 
         self.reload_cwd()
+        self.tab_move(1)
+        self.reload_cwd()
+        self.tab_move(-1)
 
     def update_rating_path(self, old_path, new_path):
         for entry in self.rating_info:
             if entry['path'] == os.path.realpath(old_path):
                 entry['path'] = os.path.realpath(new_path)
-                #self.reload_cwd()
                 return
 
     def has_rating_stars(self, fobj):
@@ -341,7 +343,7 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
 
         for entry in self.rating_info:
             try:
-                if entry['path'] == fobj.path:
+                if entry['path'] == os.path.realpath(fobj.path):
                     return True
             except:
                 pass
@@ -432,7 +434,9 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         if string.startswith(("g//", "v//")):
             string = string.replace("//", "/last_hist_pat/")
 
-        if string.startswith(("subst/", "s/", "g/", "v/")):
+        if string.startswith(("subst/", "s/")):
+            string = string.replace("/", " /", 1)
+        elif string.startswith(("g/", "v/")):
             string = string.replace("/", " ", 2)
         elif string.startswith(("d!", "delete!")):
             string = re.sub(r"^(?:delete|d)!", "delete", string)
