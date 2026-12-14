@@ -1865,11 +1865,7 @@ class scout(Command):
         thisdir = self.fm.thisdir
         flags = self.flags
         pattern = self.pattern
-        #mod by sim1: support g//cmd to use the last_search pattern
-        if pattern == "last_hist_pat":
-            regex = self.fm.thistab.last_search
-        else:
-            regex = self._build_regex()
+        regex = self._build_regex()
         count = self._count(move=True)
 
         self.fm.thistab.last_search = regex

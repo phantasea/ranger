@@ -431,9 +431,6 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         if string.startswith("g!/"):
             string = string.replace("g!", "v")
 
-        if string.startswith(("g//", "v//")):
-            string = string.replace("//", "/last_hist_pat/")
-
         if string.startswith(("subst/", "s/")):
             string = string.replace("/", " /", 1)
         elif string.startswith(("g/", "v/")):
