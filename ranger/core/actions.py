@@ -52,7 +52,6 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
     #add by sim1:
     cyc_indx = 0
     tag_stat = 0
-    g_tag_stat = 0
     sel_blocks = []
     blocks_cnt = 0
 
@@ -192,12 +191,13 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
 
     def cancel_all(self):
         thisdir = self.fm.thisdir
-        if thisdir.marked_items:
+        if thisdir and thisdir.marked_items:
             thisdir.old_marked_items = thisdir.marked_items.copy()
+            thisdir.mark_all(False)
 
             # MUST use [:] to work correctly
-            for fobj in thisdir.marked_items[:]:
-                thisdir.mark_item(fobj, 0)
+            #for fobj in thisdir.marked_items[:]:
+            #    thisdir.mark_item(fobj, 0)
 
         self.uncut()
 
@@ -205,45 +205,44 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
             self.change_mode('normal')
 
     def toggle_flat(self, narg=None):
-        #level = narg if narg else 1 by default
-        level = narg or 1
-        if level == 9:
-            level = -1
+        thisdir = self.fm.thisdir
+        if not thisdir:
+            return
 
-        if self.fm.thisdir.flat == 0:
-            self.fm.thisdir.unload()
-            self.fm.thisdir.flat = level
-            self.fm.thisdir.load_content()
-        else:
-            self.fm.thisdir.unload()
-            self.fm.thisdir.flat = 0
-            self.fm.thisdir.load_content()
+        level = -1 if narg == 9 else (narg or 1)
+        new_flat = 0 if (thisdir.flat != 0 and (narg is None or thisdir.flat == level)) else level
+
+        self.fm.thisdir.unload()
+        self.fm.thisdir.flat = new_flat
+        self.fm.thisdir.load_content()
+
+        label = "infinite" if new_flat == -1 else ("off" if new_flat == 0 else str(new_flat))
+        self.fm.notify("Flat: %s" % label)
 
     def save_ranger_info(self):
         import json
 
-        tabs_path = {}
-        tabs_path['tab1'] = self.fm.thistab.path
-        tabs_path['tab2'] = self.fm.get_macros()['D']
+        macros = self.fm.get_macros()
+        cur_path = self.fm.thistab.path
+        tabs_path = {
+            "tab1": cur_path,
+            "tab2": macros["D"] if "D" in macros else cur_path,
+        }
 
         rating_info = []
         for entry in self.rating_info:
-            if entry['star'] <= 0:
-                continue
-            if not os.path.exists(entry['path']):
+            if entry['star'] <= 0 or not os.path.exists(entry['path']):
                 continue
 
-            path_enc = ''
-            for c in entry['path']:
-                path_enc += chr(ord(c) + 13)
-            d = {}
-            d['path'] = path_enc
-            d['star'] = entry['star']
-            rating_info.append(d)
+            rating_info.append({
+                "path": "".join(chr(ord(c) + 13) for c in entry["path"]),
+                "star": entry["star"],
+            })
 
-        rangerinfo = {}
-        rangerinfo["tabs"] = tabs_path
-        rangerinfo["ratings"] = rating_info
+        rangerinfo = {
+            "tabs": tabs_path,
+            "ratings": rating_info,
+        }
 
         filepath = self.confpath('rangerinfo.json')
         with open(filepath, "w", encoding="utf-8") as fobj:
@@ -257,8 +256,6 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
             self.notify("%s not exist!" % filepath)
             return
 
-        tabs_path = {}
-        rating_info = []
         with open(filepath, "r", encoding="utf-8", errors="surrogateescape") as fobj:
             try:
                 entries = json.load(fobj)
@@ -266,32 +263,29 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
                 self.notify("failed to load %s!" % filepath)
                 return
 
-            try:
-                rating_info = entries["ratings"]
-            except KeyError:
-                self.notify("failed to load rating info!")
-                pass
+        tabs_path = entries.get("tabs")
+        if isinstance(tabs_path, dict):
+            self.tabs_path = tabs_path
+        else:
+            self.notify("failed to load tabs path!")
+            self.tabs_path = {"tab1": "~", "tab2": "~"}
 
-            try:
-                tabs_path = entries["tabs"]
-            except KeyError:
-                self.notify("failed to load tabs path!")
-                tabs_path['tab1'] = "~"
-                tabs_path['tab2'] = "~"
-                pass
+        rating_info = entries.get("ratings")
+        if not isinstance(rating_info, list):
+            self.notify("failed to load rating info!")
+            return
 
-        if tabs_path:
-            self.tabs_path = tabs_path;
-
-        if rating_info:
-            for entry in rating_info:
-                path_dec = ''
-                for c in entry["path"]:
-                    path_dec += chr(ord(c) - 13)
-                d = {}
-                d["path"] = path_dec
-                d["star"] = entry["star"]
-                self.rating_info.append(d)
+        existing = {entry["path"]: entry for entry in self.rating_info}
+        for entry in rating_info:
+            path_dec = "".join(chr(ord(c) - 13) for c in entry["path"])
+            star = max(1, min(int(entry["star"]), 7))
+            if path_dec in existing:
+                existing[path_dec]["star"] = star
+            else:
+                item = {"path": path_dec, "star": star}
+                self.rating_info.append(item)
+                existing[path_dec] = item
+        self._rating_paths = set(existing)
 
     def update_rating_info(self, path, stars_offset):
         if not path or not stars_offset:
@@ -303,21 +297,27 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
                 entry['star'] += stars_offset
                 if entry['star'] <= 0:
                     self.rating_info.remove(entry)
+                    if hasattr(self, "_rating_paths"):
+                        self._rating_paths.discard(real_path)
                 elif entry['star'] > 7:
                     entry['star'] = 7
                 return
 
         if stars_offset > 0:
-            d = {}
-            d['star'] = stars_offset if stars_offset <= 7 else 7
-            d['path'] = real_path
-            self.rating_info.append(d)
+            self.rating_info.append({
+                "star": min(stars_offset, 7),
+                "path": real_path
+            })
+
+            if hasattr(self, "_rating_paths"):
+                self._rating_paths.add(real_path)
 
     def set_rating_stars(self, step=1, narg=None):
-        offset = narg or 1
-        offset *= step
-        #self.notify("%s, %s" % (step, narg))
+        if self.thisdir is None:
+            return
 
+        offset = (narg or 1) * step
+        changed = False
         for fobj in self.thistab.get_selection():
             if fobj.is_directory:
                 self.notify("Rating not allowed for dir: %s" % fobj.path)
@@ -325,30 +325,39 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
 
             if fobj in self.thisdir.files:
                 self.update_rating_info(fobj.path, offset)
+                changed = True
+
+        if not changed:
+            return
 
         self.reload_cwd()
-        self.tab_move(1)
-        self.reload_cwd()
-        self.tab_move(-1)
+        if len(self.tabs) > 1:
+            self.tab_move(1)
+            self.reload_cwd()
+            self.tab_move(-1)
 
     def update_rating_path(self, old_path, new_path):
+        old_real = os.path.realpath(old_path)
+        new_real = os.path.realpath(new_path)
         for entry in self.rating_info:
-            if entry['path'] == os.path.realpath(old_path):
-                entry['path'] = os.path.realpath(new_path)
+            if entry["path"] == old_real:
+                entry["path"] = new_real
+                if hasattr(self, "_rating_paths"):
+                    self._rating_paths.discard(old_real)
+                    self._rating_paths.add(new_real)
                 return
 
     def has_rating_stars(self, fobj):
-        if not fobj:
+        if not fobj or not self.rating_info:
             return False
 
-        for entry in self.rating_info:
-            try:
-                if entry['path'] == os.path.realpath(fobj.path):
-                    return True
-            except:
-                pass
+        if not hasattr(self, "_rating_paths"):
+            self._rating_paths = {e["path"] for e in self.rating_info}
 
-        return False
+        try:
+            return os.path.realpath(fobj.path) in self._rating_paths
+        except OSError:
+            return False
 
     def move_percent(self, narg=None):
         offset = narg or 50
@@ -428,19 +437,25 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         Execute a command for the console
         """
         #add by sim1: ++++++++++++++++++++++++++
-        if string.startswith("g!/"):
-            string = string.replace("g!", "v")
+        s = string.lstrip()
+        if s.startswith("g!/"):
+            s = "v" + s[2:]
 
-        if string.startswith(("subst/", "s/")):
-            string = string.replace("/", " /", 1)
-        elif string.startswith(("g/", "v/")):
-            string = string.replace("/", " ", 2)
-        elif string.startswith(("d!", "delete!")):
-            string = re.sub(r"^(?:delete|d)!", "delete", string)
-        elif string.startswith(("p!", "print!")):
-            string = re.sub(r"^(?:print|p)!", "pwd", string)
-        elif string.startswith(("z!", "zip!", "zipfold!")):
-            string = re.sub(r"^(?:zipfold|zip|z)!", "zipinvfold", string)
+        if s.startswith(("subst/", "s/")):
+            s = s.replace("/", " /", 1)
+        elif s.startswith(("g/", "v/")):
+            s = s.replace("/", " ", 2)
+        elif s.startswith(("d!", "delete!")):
+            s = re.sub(r"^(?:delete|d)!", "delete", s, count=1)
+        elif s.startswith(("p!", "print!")):
+            s = re.sub(r"^(?:print|p)!", "pwd", s, count=1)
+        elif s.startswith(("z!", "zipfold!")):
+            s = re.sub(r"^(?:zipfold|z)!", "zipinvfold", s, count=1)
+
+        if not s:
+            return None
+
+        string = s
         #add by sim1: --------------------------
 
         command_name = string.lstrip().split()[0]
@@ -799,20 +814,24 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
 
     #add by sim1 ++++++++++++++++++++
     def visual_toggle_boundary(self):
-        if self.mode != 'visual':
+        if self.mode != 'visual' or not self.thisdir:
             return
 
-        vis_direction = self.thisdir.pointer - self._visual_pos_start
-        if vis_direction == 0:
+        cwd = self.thisdir
+        if not cwd.files or self._visual_pos_start is None:
             return
 
-        self._visual_pos_start = self.thisdir.pointer
+        old_start = min(self._visual_pos_start, len(cwd.files) - 1)
+        old_end = cwd.pointer
+        if old_start == old_end:
+            return
 
-        sels = len(set(self.thisdir.marked_items))
-        if vis_direction > 0:
-            self.thisdir.pointer -= (sels - 1)
-        else:
-            self.thisdir.pointer += (sels - 1)
+        self._visual_pos_start = old_end
+        self._visual_move_cycles = -self._visual_move_cycles
+        cwd.move(to=old_start)
+
+        if self.ui.pager.visible:
+            self.display_file()
 
     def visual_to_mid(self):
         if self.mode != 'visual':
@@ -829,72 +848,64 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
             self.move(to=(self.thisdir.pointer + offset))
 
     def selection_blocks(self):
-        blocks = []
-        founds = 0
-        init = None
-        prev = False
-
         cwd = self.thisdir
-        all = len(set(cwd.marked_items))
+        if not cwd or not cwd.files or not cwd.marked_items:
+            return []
+
+        blocks = []
+        init = None
         for idx, item in enumerate(cwd.files):
             if item.marked:
-                founds += 1
-                if not prev:
+                if init is None:
                     init = idx
-                    prev = True
+            elif init is not None:
+                blocks.append((init, idx - 1))
+                init = None
 
-                if founds >= all:
-                    blocks.append((init, idx))
-                    break
-            else:
-                if prev:
-                    blocks.append((init, idx-1))
-                    prev = False
+        if init is not None:
+            blocks.append((init, len(cwd.files) - 1))
 
         return blocks
 
     def cycle_sels(self):
         cwd = self.thisdir
-        all = len(set(cwd.marked_items))
-        if all == 0:
-            self.notify("No file is selected!", bad=False)
+        if not cwd or not cwd.marked_items:
+            self.notify("No files selected!", bad=False)
             return
 
-        if self.tag_stat == 0 or self.tag_stat != self.g_tag_stat:
-            self.tag_stat = self.g_tag_stat
-            self.sel_blocks = self.selection_blocks();
+        cache_key = (cwd.path, tuple(cwd.marked_items))
+        if getattr(self, "_sel_cache_key", None) != cache_key:
+            self._sel_cache_key = cache_key
+            self.sel_blocks = self.selection_blocks()
             self.blocks_cnt = len(self.sel_blocks)
             if self.blocks_cnt == 0:
                 self.notify("No file is selected!", bad=False)
                 return
-
             self.cyc_indx = self.blocks_cnt - 1
 
         curr = cwd.pointer
         bnum = self.blocks_cnt
-        init = self.sel_blocks[self.cyc_indx][0]
-        last = self.sel_blocks[self.cyc_indx][1]
+        init, last = self.sel_blocks[self.cyc_indx]
 
         if bnum == 1 and init == last and curr == init:
             self.notify("Only one file is selected!", bad=False)
             return
 
-        #self.notify("(blocks, index)==(%s, %s)" % (bnum, self.cyc_indx))
         if curr == last:
             if init == last:
                 self.cyc_indx = (self.cyc_indx - 1) % bnum
-                cwd.pointer = self.sel_blocks[self.cyc_indx][1]
+                target = self.sel_blocks[self.cyc_indx][1]
             else:
-                cwd.pointer = init
+                target = init
         elif curr == init:
             self.cyc_indx = (self.cyc_indx - 1) % bnum
-            cwd.pointer = self.sel_blocks[self.cyc_indx][1]
+            target = self.sel_blocks[self.cyc_indx][1]
         else:
-            cwd.pointer = last
+            target = last
 
-        cwd.correct_pointer()
-        self.ui.status.request_redraw()
-
+        cwd.move(to=target)
+        if self.ui.pager.visible:
+            self.display_file()
     #add by sim1 --------------------
 
     def move_parent(self, n, narg=None):
@@ -1162,9 +1173,6 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         self.ui.redraw_main_column()
         self.ui.status.need_redraw = True
 
-        #add by sim1
-        self.g_tag_stat += 1
-
     def mark_in_direction(self, val=True, dirarg=None):
         cwd = self.thisdir
         direction = Direction(dirarg)
@@ -1314,12 +1322,11 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
                 self.bookmarks.remember(cwd)
 
                 # add by sim1 -------------------------------
-                relpos = self.bookmarks.pos[str(key)]
-                if destination.path == "/":
-                    abspos = "/" + relpos
-                else:
-                    abspos = destination.path + "/" + relpos
-                self.fm.select_file(abspos)
+                relpos = getattr(self.bookmarks, "pos", {}).get(key)
+                if relpos:
+                    abspos = os.path.join(destination.path, relpos)
+                    if os.path.lexists(abspos):
+                        self.fm.select_file(abspos)
                 # add by sim1 -------------------------------
         except KeyError:
             pass
@@ -2108,27 +2115,24 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
 
     #add by sim1
     def find_next_unmarked_file(self, files):
-        sel = len(files)
         cwd = self.thisdir
-        max = len(cwd.files)
-        cur = cwd.pointer
-        tfile = cwd.pointed_obj.path
-        tfile = os.path.realpath(tfile)
-
-        #self.notify('00==%s==%s==%s' % (sel, max, cur))
-        #self.notify('99==%s==%s' % (tfile, ', '.join(files)))
-        if sel == max or tfile not in files:
-            #self.notify('11==%s==%s==%s' % (sel, max, cur))
+        if not cwd or not cwd.files or cwd.pointed_obj is None:
             return None
 
-        for idx in range(cur + 1, max):
-            if cwd.files[idx].path not in files:
-                #self.notify('22==%s==%s==%s==%s' % (sel, max, cur, idx))
+        target_set = set(files)
+        total = len(cwd.files)
+        cur = cwd.pointer
+        tfile = cwd.pointed_obj.path
+
+        if len(target_set) >= total or tfile not in target_set:
+            return None
+
+        for idx in range(cur + 1, total):
+            if cwd.files[idx].path not in target_set:
                 return idx
 
         for idx in range(cur - 1, -1, -1):
-            if cwd.files[idx].path not in files:
-                #self.notify('33==%s==%s==%s==%s' % (sel, max, cur, idx))
+            if cwd.files[idx].path not in target_set:
                 return idx
 
         return None
@@ -2172,7 +2176,7 @@ class Actions(  # pylint: disable=too-many-instance-attributes,too-many-public-m
         #add by sim1
         expected_pos = self.fm.find_next_unmarked_file(files)
         self.thistab.ensure_correct_pointer(expected_pos)
-        self.fm.last_changed_file = self.fm.thisfile.path
+        self.fm.last_changed_file = self.fm.thisfile.path if self.fm.thisfile else None
 
         #add by sim1: unmark after deletion
         if self.mode == 'visual':
